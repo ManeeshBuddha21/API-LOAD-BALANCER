@@ -1,0 +1,61 @@
+
+version: "3.9"
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server","--save","60","1"]
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./ops/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - gateway
+  gateway:
+    build: ./gateway
+    env_file: .env
+    volumes:
+      - ./gateway:/app
+      - gateway_data:/app/data
+    depends_on:
+      - redis
+      - control
+      - svc_py
+      - svc_node
+  control:
+    build: ./control
+    env_file: .env
+    volumes:
+      - ./control:/app
+      - control_data:/app/data
+    ports:
+      - "9000:9000"
+    depends_on:
+      - redis
+  dashboard:
+    build: ./dashboard
+    env_file: .env
+    ports:
+      - "5173:5173"
+    depends_on:
+      - control
+      - gateway
+  svc_py:
+    build: ./services/service_py
+    environment:
+      - SERVICE_NAME=svc_py
+    ports:
+      - "7001:7001"
+  svc_node:
+    build: ./services/service_node
+    environment:
+      - SERVICE_NAME=svc_node
+    ports:
+      - "7002:7002"
+
+volumes:
+  control_data:
+  gateway_data:
